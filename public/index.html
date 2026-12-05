@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>さがす あそび</title>
+<style>
+html,body{margin:0;height:100%;background:#fdf6e9;overflow:hidden;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+.adult{position:fixed;bottom:10px;left:10px;display:flex;gap:8px;z-index:5}
+.adult button{font-size:15px;padding:8px 12px;border-radius:10px;border:1px solid #9a8a70;background:#fff;color:#5a4a30;min-width:76px;touch-action:manipulation}
+.adult button.arming{background:#f3e7cf}
+#menu{position:fixed;inset:0;background:rgba(40,30,20,.55);display:none;align-items:center;justify-content:center;z-index:10}
+#menu .panel{background:#fff;border-radius:16px;padding:16px 20px;max-height:92vh;overflow:auto;width:min(94vw,600px);font-size:16px;color:#4a3a20;box-sizing:border-box}
+#menu .row{margin:8px 0}
+#menu .row b{display:block;margin-bottom:4px}
+#menu button{font-size:15px;padding:7px 11px;margin:3px;border-radius:10px;border:1px solid #9a8a70;background:#faf5ea;color:#4a3a20}
+#menu button.on{background:#6b8f5e;color:#fff;border-color:#4d6e43}
+#menu .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<div class="adult">
+  <button id="bPause">とめる</button>
+  <button id="bEnd">おしまい</button>
+</div>
+<div id="menu"><div class="panel" id="mp"></div></div>
+<script>
+// 「さがす あそび」: 隠された物を探す（参考書籍の課題を参考にした試作）
+const W=800,H=500;
+const BASE=390;            // 机の上面（コップの底）
+const OBJ_Y=BASE-28;       // 物の中心
+const DEF={stage:1,cups:3,swaps:1,wait:'normal',help:true,obj:'car',cover:'hanky',speed:'slow',sound:true};
+let S=Object.assign({},DEF);
+const WAIT_MS={short:1800,normal:2800,long:4200};
+const SPEED={slow:1.4,normal:1};
+const SKIN='#f6d2b0', LINE='#b98a62', SLEEVE='#9cc3de';
+
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let scale=1, dpr=1;
+function fit(){
+  scale=Math.min(innerWidth/W, innerHeight/H);
+  dpr=window.devicePixelRatio||1;
+  cv.style.width=(W*scale)+'px'; cv.style.height=(H*scale)+'px';
+  cv.width=Math.round(W*scale*dpr); cv.height=Math.round(H*scale*dpr);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+}
+addEventListener('resize',fit); fit();
+function toLogical(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height}; }
+
+// ---- 時間の仕組み（とめると止まる） ----
+let timers=[], tweens=[], sparks=[];
+let paused=false, wasPaused=false, menuOpen=false;
+const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const spd=()=>SPEED[S.speed];
+function after(ms,fn,raw){ timers.push({r: raw?ms:ms*spd(), fn}); }
+function tw(ms,f,done){ tweens.push({t:0,d:Math.max(1,ms*spd()),f,done}); }
+function tl(ms,from,to,set,done){ tw(ms,e=>set(lerp(from,to,e)),done); }
+function step(dt){
+  const due=timers.filter(t=>(t.r-=dt)<=0);
+  timers=timers.filter(t=>t.r>0);
+  due.forEach(t=>t.fn());
+  const run=tweens; tweens=[];
+  const finished=[];
+  for(const w of run){ w.t+=dt; w.f(ease(Math.min(1,w.t/w.d))); if(w.t>=w.d) finished.push(w); else tweens.push(w); }
+  finished.forEach(w=>{ if(w.done) w.done(); });
+  sparks.forEach(s=>{ s.x+=s.vx*dt*0.06; s.y+=s.vy*dt*0.06; s.vy+=0.0025*dt; s.life-=dt; });
+  sparks=sparks.filter(s=>s.life>0);
+}
+
+// ---- 音（小さく、やわらかく） ----
+let ac=null;
+function tone(f,d,v,type,delay){
+  if(!S.sound||!ac) return;
+  const t=ac.currentTime+(delay||0), o=ac.createOscillator(), g=ac.createGain();
+  o.type=type||'sine'; o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(v||0.05,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+d+0.05);
+}
+
+// ---- 状態 ----
+let cups=[], target=0, lastTarget=-1;
+let obj={kind:'car',x:400,y:OBJ_Y,vis:0,cupId:-1};
+let cloth={p:0}, coverAll=0;
+let hand={x:400,y:-150,a:0};
+let palm={y:1000};
+let dots=0;
+let phase='off', busy=false;
+
+function slotX(i,n){ return {1:[400],3:[200,400,600],4:[150,310,490,650]}[n][i]; }
+
+function newRound(){
+  timers=[]; tweens=[]; sparks=[]; dots=0; busy=false; phase='show';
+  coverAll=0; cloth.p=0; palm.y=H+90; hand.a=0;
+  bEnd.textContent='おしまい';
+  const n=S.stage===1?1:S.cups;
+  cups=Array.from({length:n},(_,i)=>({id:i,x:slotX(i,n),drop:0,lift:0,arc:0}));
+  let t=0;
+  if(n>1){ do{ t=Math.floor(Math.random()*n); }while(t===lastTarget); }
+  lastTarget=t; target=t;
+  const onCup=S.stage>1;
+  obj={kind:S.obj, x:onCup?cups[t].x:400, y:OBJ_Y, vis:0, cupId:onCup?t:-1};
+  hand.x=obj.x; hand.a=1; hand.y=-150;
+  // 見せる：手が物を持って入り、置いて戻る
+  tw(500,e=>{ hand.y=lerp(-150,OBJ_Y-90,e); obj.vis=e; },()=>{
+    after(400,()=>{
+      tl(400,OBJ_Y-90,-150,y=>{hand.y=y;},()=>{ hand.a=0; hide(); });
+    });
+  });
+}
+
+// ---- おおう・かくす ----
+function hide(){
+  phase='hide';
+  if(S.stage===1){
+    hand.x=400; hand.a=1; tone(520,0.15,0.05);
+    tw(600,e=>{ cloth.p=e; hand.y=lerp(-150,BASE-42-70,e); },()=>{
+      after(300,()=>tl(400,hand.y,-150,y=>{hand.y=y;},()=>{ hand.a=0; after(300,wait); }));
+    });
+    return;
+  }
+  const c=cups[target];
+  hand.x=c.x; hand.a=1; tone(520,0.15,0.05);
+  tw(600,e=>{ c.drop=lerp(-210,0,e); hand.y=BASE-165+c.drop; },()=>{
+    after(300,()=>tl(400,hand.y,-150,y=>{hand.y=y;},()=>{
+      hand.a=0;
+      after(300,()=>{
+        if(S.stage===3) cover3();
+        else if(S.stage===4) mix(0);
+        else wait();
+      });
+    }));
+  });
+}
+// 段階3：布でコップ全体をおおう
+function cover3(){
+  tw(500,e=>{ coverAll=e; },()=>after(1800,()=>tw(500,e=>{ coverAll=1-e; },()=>after(300,wait))));
+}
+// 段階4：コップの入れ替え（回数ぶん）
+function mix(k){
+  if(k>=S.swaps) return wait();
+  phase='mix';
+  const n=cups.length; const a=Math.floor(Math.random()*n);
+  let b=a; while(b===a) b=Math.floor(Math.random()*n);
+  const A=cups[a], B=cups[b], xa=A.x, xb=B.x;
+  tone(440,0.1,0.04);
+  tw(700,e=>{ A.x=lerp(xa,xb,e); B.x=lerp(xb,xa,e); A.arc=Math.sin(Math.PI*e)*70; },()=>{
+    A.arc=0; after(300,()=>mix(k+1));
+  });
+}
+// 待つ：丸が1つずつ増える
+function wait(){
+  phase='wait'; dots=0;
+  const total=WAIT_MS[S.wait], st=total/5;
+  for(let i=1;i<=5;i++){ const k=i; after(st*k,()=>{ dots=k; },true); }
+  after(total+400,call,true);
+}
+// ちょうだい：手のひらが出る（文字は出さない）
+function call(){
+  phase='call'; dots=0;
+  tone(660,0.25,0.06); tone(880,0.35,0.06,'sine',0.25);
+  tw(700,e=>{ palm.y=lerp(H+90,H-60,e); },()=>{ phase='search'; });
+}
+
+// ---- 子どもの操作 ----
+function onTap(p){
+  if(phase!=='search'||busy) return;
+  if(S.stage===1){
+    if(p.x>330&&p.x<470&&p.y>290&&p.y<395&&cloth.p>0.9){
+      found(done=>tw(450,e=>{ cloth.p=1-e; },done));
+    }
+    return;
+  }
+  const c=cups.find(c=>Math.abs(p.x-c.x)<55 && p.y>BASE-125-c.lift-10 && p.y<BASE-c.lift+10);
+  if(!c) return;
+  if(c.id===target){
+    found(done=>tw(450,e=>{ c.lift=170*e; },done));
+  } else {
+    miss(c);
+  }
+}
+function miss(c){
+  busy=true;
+  tw(350,e=>{ c.lift=130*e; },()=>after(450,()=>tw(350,e=>{ c.lift=130*(1-e); },()=>{
+    busy=false;
+    if(S.help) after(1500,hint);
+  })));
+}
+// てつだい あり：はずれのあと、当たりのコップのすきまから物のはしを少し見せる
+function hint(){
+  if(phase!=='search'||busy||S.stage===1) return;
+  const c=cups.find(x=>x.id===target); if(!c) return;
+  busy=true;
+  tw(350,e=>{ c.lift=30*e; },()=>after(900,()=>tw(350,e=>{ c.lift=30*(1-e); },()=>{ busy=false; })));
+}
+// 見つけた：物が手のひらへ移り、きらめく。そのあと次の回へ
+function found(lift){
+  phase='found'; busy=true;
+  tone(523,0.4,0.05); tone(659,0.4,0.05,'sine',0.12); tone(784,0.6,0.05,'sine',0.24);
+  lift(()=>{
+    const cc=cups.find(x=>x.id===obj.cupId);
+    const sx=cc?cc.x:obj.x;
+    obj.cupId=-1; obj.x=sx;
+    tw(700,e=>{ obj.x=lerp(sx,400,e); obj.y=lerp(OBJ_Y,palm.y-70,e); },()=>{
+      sparkAt(400,palm.y-70);
+      after(1200,()=>{
+        tw(450,e=>{ palm.y=lerp(H-60,H+90,e); obj.y=palm.y-70; obj.vis=1-e; },()=>newRound());
+      });
+    });
+  });
+}
+function sparkAt(x,y){
+  for(let i=0;i<14;i++){ const a=i/14*Math.PI*2; sparks.push({x,y,vx:Math.cos(a)*3,vy:Math.sin(a)*3-2,life:900}); }
+}
+
+// ---- 描画 ----
+function rr(x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function box(x,y,w,h,r,fill,stroke){
+  if(h<=0) return;
+  rr(x,y,w,h,r); ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.stroke(); }
+}
+function drawHand(x,y,up,a){
+  if(a<=0.01) return;
+  ctx.save(); ctx.globalAlpha=a;
+  if(up) box(x-30,y+10,60,H-y-10,0,SLEEVE);
+  else box(x-30,-20,60,y,0,SLEEVE);
+  for(let i=0;i<4;i++){
+    const fx=x-21+i*14;
+    if(up) box(fx,y-54,11,40,5,SKIN,LINE); else box(fx,y+14,11,40,5,SKIN,LINE);
+  }
+  box(x-26,y-20,52,40,16,SKIN,LINE);
+  ctx.restore();
+}
+function drawObj(kind,x,y,v){
+  if(v<=0.01) return;
+  ctx.save(); ctx.globalAlpha=v; ctx.translate(x,y);
+  const sc=0.7+0.3*v; ctx.scale(sc,sc);
+  ctx.strokeStyle='#5a4a30'; ctx.lineWidth=2;
+  if(kind==='car'){
+    box(-38,-12,76,24,8,'#e0533d','#5a4a30');
+    ctx.beginPath(); ctx.moveTo(-22,-12); ctx.lineTo(-13,-26); ctx.lineTo(15,-26); ctx.lineTo(23,-12); ctx.closePath();
+    ctx.fillStyle='#e0533d'; ctx.fill(); ctx.stroke();
+    box(-18,-22,13,9,2,'#cfe9f7'); box(-2,-22,14,9,2,'#cfe9f7');
+    [-22,22].forEach(wx=>{
+      ctx.beginPath(); ctx.arc(wx,14,9,0,Math.PI*2); ctx.fillStyle='#333'; ctx.fill();
+      ctx.beginPath(); ctx.arc(wx,14,4,0,Math.PI*2); ctx.fillStyle='#ccc'; ctx.fill();
+    });
+  } else if(kind==='candy'){
+    [-1,1].forEach(s=>{
+      ctx.beginPath(); ctx.moveTo(s*14,0); ctx.lineTo(s*38,-14); ctx.lineTo(s*38,14); ctx.closePath();
+      ctx.fillStyle='#f5c542'; ctx.fill(); ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fillStyle='#ff8a5b'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8,-12); ctx.lineTo(-2,12); ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.stroke();
+  } else if(kind==='ball'){
+    ctx.beginPath(); ctx.arc(0,0,24,0,Math.PI*2); ctx.fillStyle='#4f9be0'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-23,-2); ctx.quadraticCurveTo(0,10,23,-2);
+    ctx.strokeStyle='#ffd23f'; ctx.lineWidth=6; ctx.stroke();
+  } else if(kind==='dog'){
+    [-1,1].forEach(s=>{
+      ctx.beginPath(); ctx.ellipse(s*18,-18,9,14,s*0.3,0,Math.PI*2); ctx.fillStyle='#b77c4a'; ctx.fill(); ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(0,0,22,0,Math.PI*2); ctx.fillStyle='#e8b98a'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#333';
+    ctx.beginPath(); ctx.arc(-8,-4,3,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(8,-4,3,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,6,5,4,0,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawCup(c){
+  const x=c.x, y=BASE+c.drop-c.lift-c.arc, top=y-125;
+  ctx.beginPath(); ctx.ellipse(c.x,BASE+2,50,8,0,0,Math.PI*2); ctx.fillStyle='rgba(90,60,30,.12)'; ctx.fill();
+  ctx.save();
+  ctx.fillStyle='#9fd3e8'; ctx.strokeStyle='#4f86a0'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(x-50,top); ctx.lineTo(x+50,top); ctx.lineTo(x+40,y); ctx.lineTo(x-40,y); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x,top,50,11,0,0,Math.PI*2); ctx.fillStyle='#c4e6f3'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawCover(x,y,kind){
+  if(kind==='box'){
+    box(x-55,y-40,110,80,4,'#d9a86b','#8a6a40');
+    box(x-62,y-48,124,16,3,'#e8b97f','#8a6a40');
+  } else {
+    box(x-60,y-40,120,80,28,'#f3e6f5','#a88bb0');
+    ctx.beginPath(); ctx.moveTo(x-60,y+20); ctx.lineTo(x+60,y-20); ctx.strokeStyle='#c7aed0'; ctx.lineWidth=2; ctx.stroke();
+  }
+}
+function drawSheet(y){
+  box(120,y-70,560,140,40,'#f3e6f5','#a88bb0');
+}
+function drawDots(){
+  for(let i=0;i<5;i++){
+    const x=400-64+i*32, y=60;
+    ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2);
+    if(i<dots){ ctx.fillStyle='#8fb8d8'; ctx.fill(); }
+    else { ctx.lineWidth=2; ctx.strokeStyle='#8fb8d8'; ctx.stroke(); }
+  }
+}
+function draw(){
+  ctx.fillStyle='#fdf6e9'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#e8c59e'; ctx.fillRect(0,BASE,W,H-BASE);
+  ctx.fillStyle='#d6ad80'; ctx.fillRect(0,BASE,W,6);
+  if(obj.vis>0.01){
+    let ox=obj.x, oy=obj.y;
+    if(obj.cupId>=0){ const c=cups.find(c=>c.id===obj.cupId); if(c) ox=c.x; }
+    drawObj(obj.kind,ox,oy,obj.vis);
+  }
+  if(S.stage>1){
+    [...cups].sort((a,b)=>a.arc-b.arc).forEach(drawCup);
+  }
+  if(S.stage===1 && cloth.p>0.01) drawCover(400,lerp(-140,BASE-42,cloth.p),S.cover);
+  if(coverAll>0.01) drawSheet(lerp(-260,BASE-70,coverAll));
+  drawHand(hand.x,hand.y,false,hand.a);
+  if(palm.y<H+80) drawHand(400,palm.y,true,1);
+  if(dots>0) drawDots();
+  sparks.forEach(s=>{
+    ctx.globalAlpha=Math.max(0,s.life/900);
+    ctx.beginPath(); ctx.arc(s.x,s.y,5,0,Math.PI*2); ctx.fillStyle='#ffcf40'; ctx.fill();
+  });
+  ctx.globalAlpha=1;
+}
+
+// ---- 入力 ----
+let menuTimer=null;
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)();
+  const p=toLogical(e);
+  if(p.x>W-110 && p.y<110){ menuTimer=setTimeout(openMenu,1200); return; }
+  onTap(p);
+});
+const cancelMenuTimer=()=>{ clearTimeout(menuTimer); menuTimer=null; };
+cv.addEventListener('pointerup',cancelMenuTimer);
+cv.addEventListener('pointerleave',cancelMenuTimer);
+cv.addEventListener('pointercancel',cancelMenuTimer);
+
+// 大人のボタン：0.3秒おさえて反応
+function holdBtn(el,fn){
+  let t=null;
+  const cancel=()=>{ clearTimeout(t); t=null; el.classList.remove('arming'); };
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault(); el.classList.add('arming');
+    t=setTimeout(()=>{ cancel(); fn(); },300);
+  });
+  el.addEventListener('pointerup',cancel);
+  el.addEventListener('pointerleave',cancel);
+  el.addEventListener('pointercancel',cancel);
+}
+const bPause=document.getElementById('bPause'), bEnd=document.getElementById('bEnd');
+holdBtn(bPause,()=>{ paused=!paused; bPause.textContent=paused?'つづける':'とめる'; });
+holdBtn(bEnd,()=>{
+  if(phase==='off'){ newRound(); }
+  else { off(); bEnd.textContent='はじめる'; }
+});
+function off(){
+  timers=[]; tweens=[]; busy=false; phase='off'; sparks=[]; dots=0;
+  hand.a=0; palm.y=H+90; cloth.p=0; coverAll=0; obj.vis=0;
+  cups.forEach(c=>{ c.drop=0; c.lift=0; c.arc=0; });
+}
+
+// ---- 支援者メニュー ----
+const OPTS=[
+  ['stage','だんかい',[[1,'1 おおう'],[2,'2 コップ'],[3,'3 ぬの'],[4,'4 いれかえ']]],
+  ['cups','コップの数（2〜4のとき）',[[3,'3つ'],[4,'4つ']]],
+  ['swaps','いれかえの回数（4のとき）',[[1,'1回'],[2,'2回'],[3,'3回']]],
+  ['cover','1でかぶせる物（1のとき）',[['hanky','ハンカチ'],['box','はこ']]],
+  ['obj','隠す物',[['car','くるま'],['candy','おかし'],['ball','ボール'],['dog','いぬ']]],
+  ['wait','まつ時間',[['short','みじかい'],['normal','ふつう'],['long','ながい']]],
+  ['help','てつだい',[[true,'あり'],[false,'なし']]],
+  ['speed','うごきの速さ',[['slow','ゆっくり'],['normal','ふつう']]],
+  ['sound','音',[[true,'あり'],[false,'なし']]],
+];
+function renderMenu(){
+  const p=document.getElementById('mp'); p.innerHTML='';
+  OPTS.forEach(([k,label,list])=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML='<b></b>'; row.firstChild.textContent=label;
+    list.forEach(([v,t])=>{
+      const b=document.createElement('button'); b.textContent=t;
+      if(S[k]===v) b.className='on';
+      b.onclick=()=>{ S[k]=v; renderMenu(); newRound(); };
+      row.appendChild(b);
+    });
+    p.appendChild(row);
+  });
+  const foot=document.createElement('div'); foot.className='foot';
+  const reset=document.createElement('button'); reset.textContent='もとにもどす';
+  reset.onclick=()=>{ S=Object.assign({},DEF); renderMenu(); newRound(); };
+  const close=document.createElement('button'); close.textContent='閉じる';
+  close.onclick=closeMenu;
+  foot.appendChild(reset); foot.appendChild(close);
+  p.appendChild(foot);
+}
+function openMenu(){
+  if(menuOpen) return;
+  menuOpen=true; wasPaused=paused; paused=true;
+  document.getElementById('menu').style.display='flex';
+  renderMenu();
+}
+function closeMenu(){
+  menuOpen=false; paused=wasPaused;
+  document.getElementById('menu').style.display='none';
+}
+
+// ---- 開始 ----
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(50,now-last); last=now;
+  if(!paused) step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+newRound();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
