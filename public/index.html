@@ -21,6 +21,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .hb.sm{width:46px;height:46px;opacity:.36;background:transparent}
 .hb svg{position:relative;width:100%;height:100%;display:block;pointer-events:none}
 .hb[aria-pressed="true"]{opacity:.8;background:rgba(58,51,38,.08)}
+#nextBtn{display:none}
+#nextBtn.show{display:block;opacity:.7}
+#nextBtn.hold{opacity:1;background:rgba(58,51,38,.12)}
 #freezeBtn .play{display:none}
 #freezeBtn[aria-pressed="true"] .play{display:block}
 #freezeBtn[aria-pressed="true"] .pause{display:none}
@@ -93,7 +96,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <li>画面の大人の手が、物を見せてから隠します。子どもが見ているのを確かめてから「はじめる」を押してください。</li>
       <li>隠したあと、丸が1つずつ増えます（数をかぞえる間）。この間は、コップに触れても動きません。</li>
       <li>大人の手が「ちょうだい」の形で出たら、探す番です。子どもがコップに触れると、持ち上がります。</li>
-      <li>見つかると、物が見えたまま少し止まり、小さなお祝い。そのあと次の回が自動ではじまります（隠す場所は毎回変わります）。</li>
+      <li>見つかると、物が見えたまま少し止まり、小さなお祝い。そのあと次の回がはじまります（隠す場所は毎回変わります）。設定の「つぎへ」を「おとなが おす」にすると、物を見せたまま待ちます。画面の左はしの「&gt;&gt;」を少し長押しすると、次の回へ進みます。</li>
     </ol>
     <h2>だんかい（1から順に）</h2>
     <ul>
@@ -107,6 +110,13 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <li>コップは空のまま少し持ち上がって、もどります。×や失敗の音は出しません。もう一度探せます。</li>
       <li>てつだい あり：少しして、当たりのコップがわずかに持ち上がり、物のはしが見えます。正解を教えすぎないよう、ほんの少しです。</li>
       <li>1つのコップが動いている間は、ほかのコップは動きません（両手で一度に開けないように）。</li>
+    </ul>
+    <h2>見るところ</h2>
+    <ul>
+      <li><b>隠すところを見ているか</b>：手が物を隠す間、目がそちらを向いているか。</li>
+      <li><b>隠した場所を覚えているか</b>：数をかぞえたあとや、布を取ったあと、入れ替えたあとに、まっすぐ当たりのコップへ手が行くか。</li>
+      <li><b>てつだい なしで探せるか</b>：慣れてきたら「てつだい なし」にして、自分で見つけられるかを見ます。</li>
+      <li>画面でできたことと、本物のコップやハンカチでできることは、分けて見てください。</li>
     </ul>
     <h2>気をつけること</h2>
     <ul>
@@ -123,6 +133,9 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
   <button id="freezeBtn" class="hb sm" aria-pressed="false" aria-label="とめる／再開（支援者用）" title="とめる">
     <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.5" fill="#3a3326"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5" fill="#3a3326"/></svg>
     <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="#3a3326"/></svg>
+  </button>
+  <button id="nextBtn" class="hb sm" aria-label="つぎの回へ（支援者用・長押し）" title="つぎへ（長押し）">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M13 5l7 7-7 7" fill="none" stroke="#3a3326" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <button id="duskBtn" class="hb sm" aria-pressed="false" aria-label="おしまいの合図（支援者用）" title="おしまい">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16a7 7 0 0 1 14 0" fill="none" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/><path d="M2 19.5h20" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/><path d="M12 5v2.5M5.5 8l1.7 1.7M18.5 8l-1.7 1.7" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/></svg>
@@ -177,7 +190,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
           <button class="opt" data-set="wait" data-v="mid">ふつう</button>
           <button class="opt" data-set="wait" data-v="long">ながい</button>
         </div>
-        <p class="note">隠してから「ちょうだい」までの間です。丸が1つずつ増えます（みじかい・ふつう＝3つ、ながい＝5つ）。</p>
+        <p class="note">隠してから「ちょうだい」までの間です。丸が1つずつ増えます。みじかい＝丸3つを速めに（約3秒）、ふつう＝丸3つをゆっくり（約4秒）、ながい＝丸5つ（約7秒）。</p>
       </div>
       <div class="row" id="helpRow">
         <h3>てつだい</h3>
@@ -195,6 +208,14 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
         </div>
         <p class="note">手の動きと、コップの入れ替えの速さです。</p>
       </div>
+      <div class="row">
+        <h3>つぎへ</h3>
+        <div class="opts">
+          <button class="opt" data-set="next" data-v="auto">じどう</button>
+          <button class="opt" data-set="next" data-v="adult">おとなが おす</button>
+        </div>
+        <p class="note">じどう：見つけて少ししたら、次の回へ。おとなが おす：物を見せたまま待ちます。子どもが確かめたら、画面の左はしの「&gt;&gt;」を少し長押しして次へ。</p>
+      </div>
       <button id="againBtn" class="opt wide" type="button">新しい回を、はじめから</button>
     </section>
 
@@ -206,6 +227,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <div class="row">
         <h3>隠す物</h3>
         <div class="opts four" id="objOpts"></div>
+        <p class="note">くるま・おかし・ボール・いぬ から選べます。子どもが好きな物、手を伸ばしたくなる物を選んでください。本物で遊ぶときと同じ物にすると、つながりやすくなります。</p>
       </div>
       <div class="row" id="coverRow">
         <h3>おおう物（1）</h3>
@@ -280,7 +302,7 @@ const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const TAU = Math.PI * 2, PI = Math.PI;
 
 // ---- 設定（保存しない）----
-const S = { stage: '1', cups: '3', swaps: '1', wait: 'mid', help: 'on', mspd: 'slow',
+const S = { stage: '1', cups: '3', swaps: '1', wait: 'mid', help: 'on', mspd: 'slow', next: 'auto',
             obj: 'car', cover: 'hanky', touch: 'first', look: 'mid', cel: 'soft', vol: 30, sound: true, skin: 'a' };
 const SKIN = { a: '#f1cfae', b: '#d9a77c', c: '#9c6b4a' };
 const LOOK = { soft: { edge: 0.14, lw: 1 }, mid: { edge: 0.26, lw: 1.5 }, strong: { edge: 0.5, lw: 2.6 } };
@@ -492,6 +514,7 @@ const gripY = c => cupTop(c) - hs * 0.55;       // コップの底（上）を�
 function clearScene(){
   tasks = []; tws = [];
   G.busy = false; G.dots = 0; G.hint = 0; G.wrongs = 0; G.found = 0;
+  $('nextBtn').classList.remove('show');
   hands.forEach(h => { h.y = restY(); h.a = 0; h.mode = 'grip'; });
   cover.p = 0; cover.lift = 0; sheet.p = 0; sheet.lift = 0;
   obj.vis = 0; obj.on = 'table'; obj.bob = 0;
@@ -687,12 +710,18 @@ function onFound(){
   ping(PENTA[2], 0.05, 0.5, 2.9); setTimeout(() => ping(PENTA[4], 0.05, 0.6, 2.9), 120);
   tween(0.5, e => { obj.bob = Math.sin(e * PI) * 0.12; }, () => { obj.bob = 0; });
   later(0.35, () => cheer(obj.x, obj.y, cw * 0.6));
-  later(2.6, () => {
-    const c = S.stage === '1' ? null : cups[target];
-    tween(0.6, e => { obj.vis = 1 - e; if (c) c.lift = ch * 1.05 * (1 - e); else cover.lift = ch * 1.4; }, () => {
-      cover.p = 0; later(0.5, newRound);
-    });
-  }, true);
+  if (S.next === 'adult'){
+    later(1.2, () => { G.ph = 'done'; $('nextBtn').classList.add('show'); }, true);
+  } else later(2.6, endRound, true);
+}
+// 見つけた物をしまって、次の回へ
+function endRound(){
+  if (G.ph !== 'found' && G.ph !== 'done') return;
+  G.ph = 'found'; $('nextBtn').classList.remove('show');
+  const c = S.stage === '1' ? null : cups[target];
+  tween(0.6, e => { obj.vis = 1 - e; if (c) c.lift = ch * 1.05 * (1 - e); else cover.lift = ch * 1.4; }, () => {
+    cover.p = 0; later(0.5, newRound);
+  });
 }
 
 // ---- 絵：物 ----
@@ -894,6 +923,15 @@ document.addEventListener('dblclick', e => e.preventDefault());
 // ---- 支援者の操作 ----
 const intro = $('intro');
 function setFrozen(f){ frozen = f; $('freezeBtn').setAttribute('aria-pressed', String(f)); applyVol(); }
+let nextT = null;
+const nextBtn = $('nextBtn');
+nextBtn.addEventListener('pointerdown', e => {
+  if (!nextBtn.classList.contains('show')) return;
+  e.preventDefault(); nextBtn.classList.add('hold');
+  nextT = setTimeout(() => { nextBtn.classList.remove('hold'); ensureAC(); if (frozen) setFrozen(false); endRound(); }, 400);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => nextBtn.addEventListener(ev, () => { clearTimeout(nextT); nextBtn.classList.remove('hold'); }));
+nextBtn.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && nextBtn.classList.contains('show')){ e.preventDefault(); endRound(); } });
 $('freezeBtn').addEventListener('click', () => { ensureAC(); setFrozen(!frozen); });
 $('duskBtn').addEventListener('click', () => { ensureAC(); duskT = duskT ? 0 : 1; $('duskBtn').setAttribute('aria-pressed', String(!!duskT)); });
 $('introBtn').addEventListener('click', () => { ensureAC(); intro.classList.add('hide'); if (!started){ started = true; newRound(); } });
@@ -916,7 +954,7 @@ gear.addEventListener('pointerdown', e => {
 gear.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openPanel(); } });
 
 $('objOpts').innerHTML = Object.keys(OBJS).map(k => '<button class="opt ic" data-set="obj" data-v="' + k + '"><svg viewBox="0 0 34 22">' + OBJS[k].icon + '</svg><span>' + OBJS[k].name + '</span></button>').join('');
-function curOpts(){ return { stage: S.stage, cups: S.cups, swaps: S.swaps, wait: S.wait, help: S.help, mspd: S.mspd, obj: S.obj, cover: S.cover, touch: S.touch, look: S.look, cel: S.cel, vol: S.sound ? String(S.vol) : '0', skin: S.skin }; }
+function curOpts(){ return { stage: S.stage, cups: S.cups, swaps: S.swaps, wait: S.wait, help: S.help, mspd: S.mspd, next: S.next, obj: S.obj, cover: S.cover, touch: S.touch, look: S.look, cel: S.cel, vol: S.sound ? String(S.vol) : '0', skin: S.skin }; }
 const MORE_DEF = { obj: 'car', cover: 'hanky', touch: 'first', look: 'mid', cel: 'soft', vol: '30', skin: 'a' };
 const MORE_LBL = { obj: { candy: '隠す物：おかし', ball: '隠す物：ボール', dog: '隠す物：いぬ' }, cover: { box: 'おおう物：はこ' }, touch: { all: '触れ方：どの指でも' }, look: { soft: '見た目：やさしい', strong: '見た目：はっきり' }, cel: { none: 'お祝い：なし', mid: 'お祝い：ふつう', big: 'お祝い：派手' }, vol: { '0': '音：なし', '15': '音：小', '45': '音：大' }, skin: { b: '肌の色2', c: '肌の色3' } };
 function markOpts(){
