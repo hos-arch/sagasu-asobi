@@ -1,7 +1,5 @@
 {
   "name": "sagasu-asobi",
-  "compatibility_date": "2025-01-01",
-  "assets": {
-    "directory": "./public"
-  }
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" }
 }

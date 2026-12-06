@@ -1,9 +1,11 @@
 {
   "id": "sagasu-asobi",
   "title": "さがす あそび",
-  "desc": "コップや布の下に隠した物を、目で追って探す。",
+  "desc": "目の前で隠された物を、コップや布の下から探す。",
   "url": "https://sagasu-asobi.vbw.workers.dev/",
   "order": [11],
   "icon": "sagasu",
-  "group": "stage1"
+  "thumb": "",
+  "group": "main",
+  "hidden": false
 }
