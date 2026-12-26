@@ -60,7 +60,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
 .group{display:flex;flex-direction:column;gap:12px;padding:14px 14px 16px;border-radius:16px;background:#f4ecda}
 .group > h2{font-size:13px;margin:0;color:#7a6e55;font-weight:700;letter-spacing:.06em}
-.more{font:inherit;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;border:1.5px dashed #cdbf9f;background:transparent;color:#3a3326;cursor:pointer;text-align:left}
+.more{flex-shrink:0;font:inherit;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;border:1.5px dashed #cdbf9f;background:transparent;color:#3a3326;cursor:pointer;text-align:left}
 .more .caret{display:inline-block;font-size:14px;transition:transform .2s}
 .more[aria-expanded="true"] .caret{transform:rotate(90deg)}
 .more b{font-size:16px;font-weight:700}
@@ -72,6 +72,9 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
 .undo{font:inherit;font-size:15px;min-height:52px;border-radius:12px;border:1.5px solid #cdbf9f;background:#fffdf8;color:#3a3326;cursor:pointer}
 .undo:disabled{opacity:.4;cursor:default}
 .opt,.undo{white-space:nowrap}
+[hidden]{display:none!important}
+.minebtn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:72px}
+.minebtn img{width:56px;height:56px;object-fit:contain;border-radius:8px;background:#fffdf8}
 .sw{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(58,51,38,.35);vertical-align:middle}
 @media (max-width:440px){
   #panel{padding:8px}
@@ -122,7 +125,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
     <ul>
       <li>本物のお菓子やミニカーと、ハンカチやコップでも、同じ遊びができます。画面と本物の両方で遊んでください。</li>
       <li>手のひら全体で画面に触れてしまう子は、設定の「くわしく」で、触れ方を「最初の指だけ」のままにしてください。</li>
-      <li>設定（だんかい・コップの数・入れ替えの回数・てつだい など）は、右上の点を1秒ほど長押しすると開きます。カメラもマイクも使いません。名前や記録も保存しません。</li>
+      <li>設定（だんかい・コップの数・入れ替えの回数・てつだい など）は、右上の点を1秒ほど長押しすると開きます。カメラもマイクも使いません。名前や記録も、選んだ写真も保存しません。</li>
     </ul>
     <p class="note">参考：療育の実践書（「隠された物を探す」の課題を参考にした）。この内容は、同書の考え方をもとに、私たちが画面用に解釈した試作です。</p>
     <button id="introBtn" type="button">はじめる</button>
@@ -168,29 +171,30 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
     <section class="group" aria-labelledby="gPlay">
       <h2 id="gPlay">すすめかた</h2>
       <div class="row" id="cupsRow">
-        <h3>コップの数（2〜4）</h3>
+        <h3>コップの数</h3>
         <div class="opts">
           <button class="opt" data-set="cups" data-v="3">3こ</button>
           <button class="opt" data-set="cups" data-v="4">4こ</button>
         </div>
+        <p class="note">だんかい2〜4で使います。</p>
       </div>
       <div class="row" id="swapsRow">
-        <h3>入れ替えの回数（4）</h3>
+        <h3>入れ替えの回数</h3>
         <div class="opts three">
           <button class="opt" data-set="swaps" data-v="1">1回</button>
           <button class="opt" data-set="swaps" data-v="2">2回</button>
           <button class="opt" data-set="swaps" data-v="3">3回</button>
         </div>
-        <p class="note">はじめは1回から。多くても3回までにします。1回めは、物の入ったコップが必ず動きます。</p>
+        <p class="note">だんかい4で使います。はじめは1回から。多くても3回までにします。1回めは、物の入ったコップが必ず動きます。</p>
       </div>
       <div class="row" id="waitRow">
-        <h3>かぞえる長さ（2・3）</h3>
+        <h3>かぞえる長さ</h3>
         <div class="opts three">
           <button class="opt" data-set="wait" data-v="short">みじかい</button>
           <button class="opt" data-set="wait" data-v="mid">ふつう</button>
           <button class="opt" data-set="wait" data-v="long">ながい</button>
         </div>
-        <p class="note">隠してから「ちょうだい」までの間です。丸が1つずつ増えます。みじかい＝丸3つを速めに（約3秒）、ふつう＝丸3つをゆっくり（約4秒）、ながい＝丸5つ（約7秒）。</p>
+        <p class="note">だんかい2・3で使います。隠してから「ちょうだい」までの間です。丸が1つずつ増えます。みじかい＝丸3つを速めに（約3秒）、ふつう＝丸3つをゆっくり（約4秒）、ながい＝丸5つ（約7秒）。</p>
       </div>
       <div class="row" id="helpRow">
         <h3>てつだい</h3>
@@ -227,14 +231,21 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <div class="row">
         <h3>隠す物</h3>
         <div class="opts four" id="objOpts"></div>
-        <p class="note">くるま・おかし・ボール・いぬ から選べます。子どもが好きな物、手を伸ばしたくなる物を選んでください。本物で遊ぶときと同じ物にすると、つながりやすくなります。</p>
+        <button id="mineOpt" class="opt minebtn" type="button" data-set="obj" data-v="mine" hidden><img id="mineImg" alt=""><span>選んだ写真・絵</span></button>
+        <button id="pickBtn" class="opt wide" type="button">写真・絵のファイルから選ぶ</button>
+        <input id="pickFile" type="file" accept="image/*" hidden>
+        <button id="mineDel" class="opt wide" type="button" hidden>選んだ写真・絵を消す</button>
+        <p id="pickMsg" class="note" role="status"></p>
+        <p class="note">子どもの好きな物の写真や絵を使えます。物が1つだけ、大きく写ったものが見やすいです。写真はこの画面の中だけで使い、外へ送らず、保存もしません。ページをとじたり読み直したりすると消えるので、もう一度選んでください。</p>
+        <p class="note">子どもが好きな物、手を伸ばしたくなる物を選んでください。本物で遊ぶときと同じ物にすると、つながりやすくなります。</p>
       </div>
       <div class="row" id="coverRow">
-        <h3>おおう物（1）</h3>
+        <h3>おおう物</h3>
         <div class="opts">
           <button class="opt" data-set="cover" data-v="hanky">ハンカチ</button>
           <button class="opt" data-set="cover" data-v="box">はこ</button>
         </div>
+        <p class="note">だんかい1で使います。</p>
       </div>
       <div class="row">
         <h3>触れ方</h3>
@@ -309,6 +320,7 @@ const LOOK = { soft: { edge: 0.14, lw: 1 }, mid: { edge: 0.26, lw: 1.5 }, strong
 const WAIT = { short: { n: 3, iv: 0.8 }, mid: { n: 3, iv: 1.1 }, long: { n: 5, iv: 1.1 } };
 const SLEEVE = '#d9c39a';                 // 大人の服（サーキット あそびの大人と同じ色）
 const CUP = '#9ec6dd';
+let MINE = null, mineVer = 0;                      // 選んだ写真・絵（この画面の中だけ。保存しない）
 const OBJS = {
   car:   { name: 'くるま', icon: '<rect x="5" y="10" width="24" height="7" rx="2"/><path d="M10 10l3-5h8l3 5"/><circle cx="11" cy="18" r="2.4"/><circle cx="23" cy="18" r="2.4"/>' },
   candy: { name: 'おかし', icon: '<circle cx="17" cy="11" r="5"/><path d="M12 11l-7-4v8zM22 11l7-4v8z"/>' },
@@ -742,6 +754,13 @@ function drawObj(kind, x, y, sc){
   } else if (kind === 'ball'){
     ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fillStyle = '#6fa8dc'; ctx.fill(); ink();
     ctx.beginPath(); ctx.moveTo(-14.5, -2); ctx.quadraticCurveTo(0, 8, 14.5, -2); ctx.strokeStyle = '#f5d05a'; ctx.lineWidth = 4; ctx.stroke();
+  } else if (kind === 'mine' && MINE){               // 選んだ写真・絵（すきとおった絵は、そのまま。写真は、ふちをつける）
+    const w = MINE.w, h = MINE.h, x0 = -w / 2, y0 = 15 - h;
+    if (MINE.clear) ctx.drawImage(MINE.c, x0, y0, w, h);
+    else {
+      rrect(x0, y0, w, h, 4); ctx.fillStyle = '#fffdf8'; ctx.fill(); ink();
+      ctx.save(); rrect(x0 + 1.6, y0 + 1.6, w - 3.2, h - 3.2, 3); ctx.clip(); ctx.drawImage(MINE.c, x0 + 1.6, y0 + 1.6, w - 3.2, h - 3.2); ctx.restore();
+    }
   } else if (kind === 'dog'){
     [-1, 1].forEach(d => { ctx.beginPath(); ctx.ellipse(d * 12, -9, 5.5, 9, d * 0.35, 0, TAU); ctx.fillStyle = '#b8845a'; ctx.fill(); ink(); });
     ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fillStyle = '#ecc49a'; ctx.fill(); ink();
@@ -939,7 +958,7 @@ $('introBtn').addEventListener('click', () => { ensureAC(); intro.classList.add(
 // ---- 支援者メニュー（右上の点を1.2秒長押し）----
 const gear = $('gear');
 let holdTimer = null, panelBefore = null, pendingNew = false;
-const roundKey = () => [S.stage, S.cups, S.swaps, S.obj, S.cover].join(',');
+const roundKey = () => [S.stage, S.cups, S.swaps, S.obj, S.cover, mineVer].join(',');
 function openPanel(){ undoStack.length = 0; setMore(false); markOpts(); panelBefore = roundKey(); pendingNew = false; $('panel').classList.add('open'); $('closeBtn').focus({ preventScroll: true }); $('panel').querySelector('.sheet').scrollTop = 0; }
 function closePanel(){
   $('panel').classList.remove('open'); gear.focus();
@@ -956,7 +975,7 @@ gear.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){
 $('objOpts').innerHTML = Object.keys(OBJS).map(k => '<button class="opt ic" data-set="obj" data-v="' + k + '"><svg viewBox="0 0 34 22">' + OBJS[k].icon + '</svg><span>' + OBJS[k].name + '</span></button>').join('');
 function curOpts(){ return { stage: S.stage, cups: S.cups, swaps: S.swaps, wait: S.wait, help: S.help, mspd: S.mspd, next: S.next, obj: S.obj, cover: S.cover, touch: S.touch, look: S.look, cel: S.cel, vol: S.sound ? String(S.vol) : '0', skin: S.skin }; }
 const MORE_DEF = { obj: 'car', cover: 'hanky', touch: 'first', look: 'mid', cel: 'soft', vol: '30', skin: 'a' };
-const MORE_LBL = { obj: { candy: '隠す物：おかし', ball: '隠す物：ボール', dog: '隠す物：いぬ' }, cover: { box: 'おおう物：はこ' }, touch: { all: '触れ方：どの指でも' }, look: { soft: '見た目：やさしい', strong: '見た目：はっきり' }, cel: { none: 'お祝い：なし', mid: 'お祝い：ふつう', big: 'お祝い：派手' }, vol: { '0': '音：なし', '15': '音：小', '45': '音：大' }, skin: { b: '肌の色2', c: '肌の色3' } };
+const MORE_LBL = { obj: { candy: '隠す物：おかし', ball: '隠す物：ボール', dog: '隠す物：いぬ', mine: '隠す物：選んだ写真・絵' }, cover: { box: 'おおう物：はこ' }, touch: { all: '触れ方：どの指でも' }, look: { soft: '見た目：やさしい', strong: '見た目：はっきり' }, cel: { none: 'お祝い：なし', mid: 'お祝い：ふつう', big: 'お祝い：派手' }, vol: { '0': '音：なし', '15': '音：小', '45': '音：大' }, skin: { b: '肌の色2', c: '肌の色3' } };
 function markOpts(){
   const cur = curOpts();
   document.querySelectorAll('#panel [data-set]').forEach(b => b.setAttribute('aria-pressed', String(cur[b.dataset.set] === b.dataset.v)));
@@ -976,6 +995,39 @@ function applySet(k, v){
   if (k === 'cups' || k === 'stage') layout();
 }
 const undoStack = [];
+// 写真・絵を選ぶ：小さくして、この画面の中だけで持つ（送らない・保存しない）
+function showMine(){
+  $('mineOpt').hidden = $('mineDel').hidden = !MINE;
+  $('pickBtn').textContent = MINE ? '別の写真・絵を選ぶ' : '写真・絵のファイルから選ぶ';
+  if (MINE) $('mineImg').src = MINE.c.toDataURL(); else $('mineImg').removeAttribute('src');
+}
+function dropMine(){
+  if (S.obj === 'mine') S.obj = 'car';
+  for (let i = undoStack.length - 1; i >= 0; i--) if (undoStack[i].k === 'obj' && undoStack[i].v === 'mine') undoStack.splice(i, 1);
+  MINE = null; $('pickMsg').textContent = ''; mineVer++; showMine(); markOpts();
+}
+$('pickFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  const ng = () => { URL.revokeObjectURL(url); $('pickMsg').textContent = 'このファイルは開けませんでした。別の写真や絵を選んでください。'; };
+  im.onerror = ng;
+  im.onload = () => {
+    const iw = im.naturalWidth || 300, ih = im.naturalHeight || 300, k = Math.min(1, 480 / Math.max(iw, ih));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
+    const x = c.getContext('2d'); let clear = false;
+    try {
+      x.drawImage(im, 0, 0, c.width, c.height);
+      const at = (px, py) => x.getImageData(px, py, 1, 1).data[3] < 40;
+      clear = at(0, 0) && at(c.width - 1, 0) && at(0, c.height - 1) && at(c.width - 1, c.height - 1);
+    } catch (_){ return ng(); }
+    URL.revokeObjectURL(url);
+    const s = Math.min(44 / c.width, 34 / c.height), first = S.obj !== 'mine';
+    MINE = { c, clear, w: c.width * s, h: c.height * s }; mineVer++;
+    if (first){ pushUndo('obj', S.obj); applySet('obj', 'mine'); }
+    $('pickMsg').textContent = ''; showMine(); markOpts();
+  };
+  im.src = url;
+});
 function pushUndo(k, v){ undoStack.push({ k, v }); if (undoStack.length > 30) undoStack.shift(); }
 function setMore(open){ $('more').classList.toggle('open', open); $('moreBtn').setAttribute('aria-expanded', String(open)); }
 $('panel').addEventListener('click', e => {
@@ -990,6 +1042,8 @@ $('panel').addEventListener('click', e => {
     const u = undoStack.pop(); if (u) applySet(u.k, u.v);
     markOpts();
   } else if (b.id === 'againBtn'){ pendingNew = true; closePanel(); }
+  else if (b.id === 'pickBtn') $('pickFile').click();
+  else if (b.id === 'mineDel') dropMine();
   else if (b.id === 'moreBtn') setMore(!$('more').classList.contains('open'));
   else if (b.id === 'closeBtn') closePanel();
   else if (b.id === 'introAgainBtn'){ $('panel').classList.remove('open'); intro.classList.remove('hide'); }
